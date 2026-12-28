@@ -1,0 +1,17 @@
+[package]
+name = "dockhand-ssh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+dockhand-core.workspace = true
+dockhand-docker.workspace = true
+dockhand-store.workspace = true
+russh.workspace = true
+serde.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

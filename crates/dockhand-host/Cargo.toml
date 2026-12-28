@@ -1,0 +1,9 @@
+[package]
+name = "dockhand-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dockhand-core.workspace = true
+sysinfo.workspace = true

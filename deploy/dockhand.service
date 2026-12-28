@@ -1,0 +1,15 @@
+[Unit]
+Description=Dockhand Docker Control Center
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/dockhand serve --bind 127.0.0.1:8080
+Environment=DOCKHAND_DATA_DIR=/var/lib/dockhand
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

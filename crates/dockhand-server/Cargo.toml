@@ -1,0 +1,37 @@
+[package]
+name = "dockhand-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "dockhand"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+dockhand-core.workspace = true
+dockhand-docker.workspace = true
+dockhand-host.workspace = true
+dockhand-ssh.workspace = true
+dockhand-store.workspace = true
+futures-util.workspace = true
+http.workspace = true
+hyper.workspace = true
+hyper-rustls.workspace = true
+hyper-util.workspace = true
+rand.workspace = true
+ratatui.workspace = true
+rust-embed.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

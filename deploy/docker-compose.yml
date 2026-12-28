@@ -1,0 +1,18 @@
+services:
+  dockhand:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: dockhand
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - dockhand_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DOCKHAND_BIND=0.0.0.0:8080
+      - RUST_LOG=dockhand_server=info
+
+volumes:
+  dockhand_data:

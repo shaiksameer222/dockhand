@@ -1,0 +1,9 @@
+/target
+/web/node_modules
+/data
+/.vscode
+*.db
+*.db-wal
+*.db-shm
+master.key
+.env
