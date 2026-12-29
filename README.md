@@ -26,8 +26,14 @@ make build
 # Run the web control center (binds 127.0.0.1:8080 by default)
 ./target/release/dockhand serve
 
-# Or install as a systemd service on a Linux server
-sudo ./deploy/install.sh --service --bind 0.0.0.0:8080
+# Install as a system service (recommended — no manual `usermod -aG docker` needed)
+sudo ./target/release/dockhand install --service --bind 0.0.0.0:8080
+
+# Or install just for your user (no sudo — great for remote TUI or rootless Docker)
+./target/release/dockhand install --user
+
+# Diagnose Docker socket access, group permissions, and service health
+dockhand doctor
 
 # Open the interactive TUI (from any machine)
 dockhand connect http://SERVER_IP:8080 --token dhk_your_pat_token

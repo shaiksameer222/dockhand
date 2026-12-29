@@ -91,11 +91,9 @@ impl CliConfig {
                 "No remote Dockhand server configured.\nRun: dockhand remote add prod https://your-server:8080 --token dhk_..."
             );
         };
-        let profile = self
-            .remotes
-            .get(&key)
-            .cloned()
-            .with_context(|| format!("remote profile '{key}' not found; run `dockhand remote list`"))?;
+        let profile = self.remotes.get(&key).cloned().with_context(|| {
+            format!("remote profile '{key}' not found; run `dockhand remote list`")
+        })?;
         Ok((key, profile))
     }
 }
@@ -136,7 +134,10 @@ impl RemoteClient {
             let mut builder = Request::builder()
                 .method(method)
                 .uri(&uri)
-                .header(header::USER_AGENT, concat!("dockhand-cli/", env!("CARGO_PKG_VERSION")))
+                .header(
+                    header::USER_AGENT,
+                    concat!("dockhand-cli/", env!("CARGO_PKG_VERSION")),
+                )
                 .header(header::CONTENT_TYPE, "application/json");
             if !self.token.is_empty() {
                 builder = builder.header(header::AUTHORIZATION, format!("Bearer {}", self.token));

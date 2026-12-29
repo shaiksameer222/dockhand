@@ -1,4 +1,6 @@
-use dockhand_core::{ensure_within_root, mask_env_content, ComposeFileEntry, DockhandError, Result};
+use dockhand_core::{
+    ensure_within_root, mask_env_content, ComposeFileEntry, DockhandError, Result,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -78,7 +80,11 @@ pub fn resolve_allowed_file(roots: &[String], abs_path: &str) -> Result<PathBuf>
     ))
 }
 
-pub fn read_compose_file(roots: &[String], abs_path: &str, reveal_env: bool) -> Result<(String, bool)> {
+pub fn read_compose_file(
+    roots: &[String],
+    abs_path: &str,
+    reveal_env: bool,
+) -> Result<(String, bool)> {
     let path = resolve_allowed_file(roots, abs_path)?;
     let meta = fs::metadata(&path)?;
     if meta.len() > MAX_COMPOSE_FILE_BYTES {
@@ -101,16 +107,15 @@ pub fn read_compose_file(roots: &[String], abs_path: &str, reveal_env: bool) -> 
 /// Writes a Compose file atomically (temp file in same dir + rename).
 pub fn write_compose_file(roots: &[String], abs_path: &str, content: &str) -> Result<()> {
     if content.len() as u64 > MAX_COMPOSE_FILE_BYTES {
-        return Err(DockhandError::BadRequest("content exceeds 1 MiB limit".into()));
+        return Err(DockhandError::BadRequest(
+            "content exceeds 1 MiB limit".into(),
+        ));
     }
     let path = resolve_allowed_file(roots, abs_path)?;
     let parent = path
         .parent()
         .ok_or_else(|| DockhandError::BadRequest("invalid file path".into()))?;
-    let tmp = parent.join(format!(
-        ".dockhand-tmp-{}",
-        uuid::Uuid::new_v4()
-    ));
+    let tmp = parent.join(format!(".dockhand-tmp-{}", uuid::Uuid::new_v4()));
     fs::write(&tmp, content)?;
     fs::rename(&tmp, &path)?;
     Ok(())
@@ -125,7 +130,11 @@ pub fn run_local_compose(roots: &[String], abs_path: &str, action: &str) -> Resu
         "down" => vec!["down"],
         "restart" => vec!["restart"],
         "pull" => vec!["pull"],
-        _ => return Err(DockhandError::BadRequest("unsupported compose action".into())),
+        _ => {
+            return Err(DockhandError::BadRequest(
+                "unsupported compose action".into(),
+            ))
+        }
     };
     let parent = path
         .parent()

@@ -47,43 +47,12 @@ install -m 0755 "$BIN_SRC" "$INSTALL_PATH"
 "$INSTALL_PATH" version
 
 if [[ "$INSTALL_SERVICE" -eq 1 ]]; then
-  if ! command -v systemctl >/dev/null 2>&1; then
-    echo "Error: systemctl not found; cannot install systemd unit."
-    exit 1
-  fi
-  echo "==> Creating data directory $DATA_DIR"
-  mkdir -p "$DATA_DIR"
-  chmod 0700 "$DATA_DIR"
-
-  cat >/etc/systemd/system/dockhand.service <<EOF
-[Unit]
-Description=Dockhand Docker Control Center
-After=network-online.target docker.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-ExecStart=${INSTALL_PATH} serve --bind ${BIND_ADDR}
-Environment=DOCKHAND_DATA_DIR=${DATA_DIR}
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=full
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
-  systemctl daemon-reload
-  systemctl enable --now dockhand
-  echo "==> dockhand.service installed and started on ${BIND_ADDR}"
-  echo "    Check logs (including bootstrap setup token if bound non-loopback):"
-  echo "    journalctl -u dockhand -n 30"
+  "$INSTALL_PATH" install --service --bind "$BIND_ADDR" --yes
 else
-  echo "==> Done! Run on this system:"
-  echo "    dockhand serve --bind ${BIND_ADDR}"
-  echo "    Or connect from another machine using a PAT token (dhk_...):"
-  echo "    dockhand remote add myserver http://SERVER_IP:8080 --token dhk_..."
-  echo "    dockhand ps"
+  "$INSTALL_PATH" doctor || true
+  echo ""
+  echo "==> Next steps:"
+  echo "    Recommended server mode (no usermod needed): sudo dockhand install --service --bind ${BIND_ADDR}"
+  echo "    Or grant current user Docker access:          sudo dockhand install --grant-docker-access"
+  echo "    Or connect to a remote server via TUI:        dockhand connect http://SERVER_IP:8080 --token dhk_..."
 fi

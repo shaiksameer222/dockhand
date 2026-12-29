@@ -393,9 +393,7 @@ impl TuiApp {
                                     .await
                                 {
                                     Ok(r) => {
-                                        self.set_ok(
-                                            r["status"].as_str().unwrap_or("Pulled image"),
-                                        );
+                                        self.set_ok(r["status"].as_str().unwrap_or("Pulled image"));
                                         self.refresh().await;
                                     }
                                     Err(e) => self.set_err(format!("Pull failed: {e}")),
@@ -436,11 +434,7 @@ impl TuiApp {
                         self.popup = Popup::None;
                         if !n.is_empty() && !img.is_empty() {
                             if let Some(client) = self.client() {
-                                let ports = if p.is_empty() {
-                                    vec![]
-                                } else {
-                                    vec![p]
-                                };
+                                let ports = if p.is_empty() { vec![] } else { vec![p] };
                                 let path = format!(
                                     "/api/v1/containers?host={}",
                                     urlencoding(&self.active_host)
@@ -576,8 +570,12 @@ impl TuiApp {
                 Tab::Hosts => move_state(&mut self.h_state, self.hosts.len(), -1),
                 Tab::Logs => self.log_scroll = self.log_scroll.saturating_sub(3),
             },
-            KeyCode::Char('s') if self.tab == Tab::Containers => self.container_action("start").await,
-            KeyCode::Char('x') if self.tab == Tab::Containers => self.container_action("stop").await,
+            KeyCode::Char('s') if self.tab == Tab::Containers => {
+                self.container_action("start").await
+            }
+            KeyCode::Char('x') if self.tab == Tab::Containers => {
+                self.container_action("stop").await
+            }
             KeyCode::Char('p') if self.tab == Tab::Containers => {
                 if let Some(c) = self.selected_container() {
                     let op = if c["state"].as_str() == Some("paused") {
@@ -815,7 +813,9 @@ fn draw_containers(f: &mut Frame, app: &mut TuiApp, area: Rect) {
                     .style(Style::default().fg(MUTED)),
                 Cell::from(format!("{:.1}%", c["cpu_percent"].as_f64().unwrap_or(0.0)))
                     .style(Style::default().fg(CYAN)),
-                Cell::from(format_bytes_short(c["mem_used_bytes"].as_u64().unwrap_or(0))),
+                Cell::from(format_bytes_short(
+                    c["mem_used_bytes"].as_u64().unwrap_or(0),
+                )),
                 Cell::from(if ports.is_empty() { "-".into() } else { ports }),
             ])
         })
@@ -1077,7 +1077,11 @@ fn draw_popup(f: &mut Frame, app: &TuiApp) {
             let p = Paragraph::new(vec![
                 Line::from(vec![
                     Span::styled(
-                        if *field == 0 { "▸ URL:   " } else { "  URL:   " },
+                        if *field == 0 {
+                            "▸ URL:   "
+                        } else {
+                            "  URL:   "
+                        },
                         Style::default().fg(UBUNTU),
                     ),
                     Span::raw(url),
@@ -1085,7 +1089,11 @@ fn draw_popup(f: &mut Frame, app: &TuiApp) {
                 Line::from(""),
                 Line::from(vec![
                     Span::styled(
-                        if *field == 1 { "▸ Token: " } else { "  Token: " },
+                        if *field == 1 {
+                            "▸ Token: "
+                        } else {
+                            "  Token: "
+                        },
                         Style::default().fg(UBUNTU),
                     ),
                     Span::raw(if token.is_empty() {
@@ -1138,21 +1146,33 @@ fn draw_popup(f: &mut Frame, app: &TuiApp) {
             let p = Paragraph::new(vec![
                 Line::from(vec![
                     Span::styled(
-                        if *field == 0 { "▸ Name:  " } else { "  Name:  " },
+                        if *field == 0 {
+                            "▸ Name:  "
+                        } else {
+                            "  Name:  "
+                        },
                         Style::default().fg(UBUNTU),
                     ),
                     Span::raw(name),
                 ]),
                 Line::from(vec![
                     Span::styled(
-                        if *field == 1 { "▸ Image: " } else { "  Image: " },
+                        if *field == 1 {
+                            "▸ Image: "
+                        } else {
+                            "  Image: "
+                        },
                         Style::default().fg(UBUNTU),
                     ),
                     Span::raw(image),
                 ]),
                 Line::from(vec![
                     Span::styled(
-                        if *field == 2 { "▸ Port:  " } else { "  Port:  " },
+                        if *field == 2 {
+                            "▸ Port:  "
+                        } else {
+                            "  Port:  "
+                        },
                         Style::default().fg(UBUNTU),
                     ),
                     Span::raw(port),

@@ -10,12 +10,20 @@ use tracing::warn;
 pub async fn security_headers(req: Request<Body>, next: Next) -> Response {
     let mut res = next.run(req).await;
     let headers = res.headers_mut();
-    headers.entry(header::X_CONTENT_TYPE_OPTIONS).or_insert(HeaderValue::from_static("nosniff"));
-    headers.entry(header::X_FRAME_OPTIONS).or_insert(HeaderValue::from_static("DENY"));
-    headers.entry(header::REFERRER_POLICY).or_insert(HeaderValue::from_static("same-origin"));
-    headers.entry("permissions-policy").or_insert(HeaderValue::from_static(
-        "camera=(), microphone=(), geolocation=()",
-    ));
+    headers
+        .entry(header::X_CONTENT_TYPE_OPTIONS)
+        .or_insert(HeaderValue::from_static("nosniff"));
+    headers
+        .entry(header::X_FRAME_OPTIONS)
+        .or_insert(HeaderValue::from_static("DENY"));
+    headers
+        .entry(header::REFERRER_POLICY)
+        .or_insert(HeaderValue::from_static("same-origin"));
+    headers
+        .entry("permissions-policy")
+        .or_insert(HeaderValue::from_static(
+            "camera=(), microphone=(), geolocation=()",
+        ));
     headers.entry(header::CONTENT_SECURITY_POLICY).or_insert(HeaderValue::from_static(
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'",
     ));
@@ -32,7 +40,9 @@ pub async fn csrf_origin_check(req: Request<Body>, next: Next) -> Response {
     );
     if is_mutating {
         if let (Some(origin), Some(host)) = (
-            req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()),
+            req.headers()
+                .get(header::ORIGIN)
+                .and_then(|v| v.to_str().ok()),
             req.headers()
                 .get("x-forwarded-host")
                 .or_else(|| req.headers().get(header::HOST))
@@ -47,7 +57,9 @@ pub async fn csrf_origin_check(req: Request<Body>, next: Next) -> Response {
             if !origin_host.eq_ignore_ascii_case(host) {
                 return (
                     StatusCode::FORBIDDEN,
-                    axum::Json(json!({ "error": "cross-origin request blocked (CSRF protection)" })),
+                    axum::Json(
+                        json!({ "error": "cross-origin request blocked (CSRF protection)" }),
+                    ),
                 )
                     .into_response();
             }
@@ -94,7 +106,10 @@ pub async fn dispatch_webhook(url: String, title: String, detail: String, severi
             .method(hyper::Method::POST)
             .uri(&url)
             .header(hyper::header::CONTENT_TYPE, "application/json")
-            .header(hyper::header::USER_AGENT, concat!("dockhand/", env!("CARGO_PKG_VERSION")))
+            .header(
+                hyper::header::USER_AGENT,
+                concat!("dockhand/", env!("CARGO_PKG_VERSION")),
+            )
             .body(payload)?;
         let resp = client.request(req).await?;
         let status = resp.status();

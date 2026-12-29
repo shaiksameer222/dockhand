@@ -172,10 +172,7 @@ impl HostRegistry {
             state,
             collector_running: running,
         });
-        self.entries
-            .write()
-            .await
-            .insert(record.id.clone(), conn);
+        self.entries.write().await.insert(record.id.clone(), conn);
 
         if let Some(msg) = err_opt {
             return Err(DockhandError::DockerUnavailable(msg));
@@ -222,7 +219,9 @@ impl HostRegistry {
                 }
             }
         }
-        Err(DockhandError::NotFound(format!("host '{host_id}' not found")))
+        Err(DockhandError::NotFound(format!(
+            "host '{host_id}' not found"
+        )))
     }
 
     pub async fn list_host_statuses(&self) -> Result<Vec<HostStatusView>> {
@@ -235,33 +234,50 @@ impl HostRegistry {
                 Some(c) => (c.backend.clone(), c.last_error.clone()),
                 None => (None, None),
             };
-            let (connected, daemon_version, api_version, neg_api, mismatch, compose_version, transport, host_metrics) =
-                if let Some(b) = backend {
-                    match b.system_info().await {
-                        Ok(info) => (
-                            true,
-                            Some(info.daemon_version),
-                            Some(info.api_version),
-                            info.negotiated_api_version,
-                            info.api_mismatch,
-                            info.compose_version,
-                            Some(b.transport_mode()),
-                            b.supports_host_metrics(),
-                        ),
-                        Err(_) => (
-                            false,
-                            None,
-                            None,
-                            None,
-                            false,
-                            None,
-                            Some(b.transport_mode()),
-                            b.supports_host_metrics(),
-                        ),
-                    }
-                } else {
-                    (false, None, None, None, false, None, None, r.kind == HostKind::Local)
-                };
+            let (
+                connected,
+                daemon_version,
+                api_version,
+                neg_api,
+                mismatch,
+                compose_version,
+                transport,
+                host_metrics,
+            ) = if let Some(b) = backend {
+                match b.system_info().await {
+                    Ok(info) => (
+                        true,
+                        Some(info.daemon_version),
+                        Some(info.api_version),
+                        info.negotiated_api_version,
+                        info.api_mismatch,
+                        info.compose_version,
+                        Some(b.transport_mode()),
+                        b.supports_host_metrics(),
+                    ),
+                    Err(_) => (
+                        false,
+                        None,
+                        None,
+                        None,
+                        false,
+                        None,
+                        Some(b.transport_mode()),
+                        b.supports_host_metrics(),
+                    ),
+                }
+            } else {
+                (
+                    false,
+                    None,
+                    None,
+                    None,
+                    false,
+                    None,
+                    None,
+                    r.kind == HostKind::Local,
+                )
+            };
 
             out.push(HostStatusView {
                 id: r.id,
@@ -392,11 +408,13 @@ impl HostRegistry {
                             }
                         }
                     }
-                    cached_remote_metrics.clone().unwrap_or_else(|| HostMetrics {
-                        available: false,
-                        source: "agent-required".into(),
-                        ..Default::default()
-                    })
+                    cached_remote_metrics
+                        .clone()
+                        .unwrap_or_else(|| HostMetrics {
+                            available: false,
+                            source: "agent-required".into(),
+                            ..Default::default()
+                        })
                 };
 
                 let (mut total, mut running, mut stopped) = (0usize, 0usize, 0usize);
@@ -543,9 +561,10 @@ fn evaluate_alerts(store: &Store, host_id: &str, m: &HostMetrics, stopped_count:
             }
         }
         let triggered = match rule.kind.as_str() {
-            "host_cpu_gt" if m.available && m.cpu_percent > rule.threshold => {
-                Some(format!("CPU {:.1}% > {:.1}%", m.cpu_percent, rule.threshold))
-            }
+            "host_cpu_gt" if m.available && m.cpu_percent > rule.threshold => Some(format!(
+                "CPU {:.1}% > {:.1}%",
+                m.cpu_percent, rule.threshold
+            )),
             "host_mem_gt" if m.available && mem_pct > rule.threshold => {
                 Some(format!("RAM {:.1}% > {:.1}%", mem_pct, rule.threshold))
             }
@@ -559,7 +578,13 @@ fn evaluate_alerts(store: &Store, host_id: &str, m: &HostMetrics, stopped_count:
         };
         if let Some(detail) = triggered {
             store.mark_alert_fired(&rule.id, now);
-            store.record_alert_event(Some(&rule.id), host_id, "warning", &rule.name, Some(&detail));
+            store.record_alert_event(
+                Some(&rule.id),
+                host_id,
+                "warning",
+                &rule.name,
+                Some(&detail),
+            );
             if let Ok(Some(webhook)) = store.get_alert_webhook(&rule.id) {
                 let title = rule.name.clone();
                 tokio::spawn(crate::security::dispatch_webhook(

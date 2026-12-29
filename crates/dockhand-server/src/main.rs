@@ -4,6 +4,7 @@ mod cli_client;
 mod compose;
 mod registry;
 mod security;
+mod setup_tool;
 mod tui;
 
 use api::{api_router, AppState};
@@ -64,6 +65,26 @@ enum Commands {
         #[arg(long, default_value = "default")]
         name: String,
     },
+    /// Install Dockhand on this system (handles binary placement, service setup, and Docker permissions).
+    Install {
+        /// Install & start as a systemd service (no `usermod -aG docker` required!).
+        #[arg(long, default_value_t = false)]
+        service: bool,
+        /// Install to ~/.local/bin/dockhand without sudo (for TUI or rootless Docker).
+        #[arg(long, default_value_t = false)]
+        user: bool,
+        /// Listen address when using --service.
+        #[arg(long, default_value = "127.0.0.1:8080")]
+        bind: String,
+        /// Also add the current user to the `docker` group (`usermod -aG docker`).
+        #[arg(long, default_value_t = false)]
+        grant_docker_access: bool,
+        /// Non-interactive mode.
+        #[arg(short, long, default_value_t = false)]
+        yes: bool,
+    },
+    /// Diagnose installation, Docker socket access, and permissions.
+    Doctor,
     /// Run the Dockhand web control center server.
     Serve {
         /// Listen address (defaults to localhost for safety).
@@ -127,6 +148,14 @@ async fn main() -> anyhow::Result<()> {
             println!("dockhand {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
+        Commands::Doctor => setup_tool::cmd_doctor(),
+        Commands::Install {
+            service,
+            user,
+            bind,
+            grant_docker_access,
+            yes,
+        } => setup_tool::cmd_install(service, user, &bind, grant_docker_access, yes),
         Commands::Tui { url, token } => {
             let override_prof = match (url, token) {
                 (Some(u), Some(t)) => Some((
@@ -195,6 +224,11 @@ async fn main() -> anyhow::Result<()> {
 
             let cipher = VaultCipher::load_or_create(&key_path)?;
             let store = Store::open(&db_path, cipher)?;
+            if let setup_tool::SocketStatus::PermissionDenied(sock) =
+                setup_tool::check_docker_socket()
+            {
+                warn!("{}", setup_tool::permission_fix_hint(&sock));
+            }
             let registry = HostRegistry::new(store.clone());
             registry.bootstrap().await;
 

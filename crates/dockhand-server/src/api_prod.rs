@@ -6,9 +6,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::Utc;
-use dockhand_core::{
-    totp, DockhandError, GranularPruneRequest, UserRole,
-};
+use dockhand_core::{totp, DockhandError, GranularPruneRequest, UserRole};
 use dockhand_ssh::parse_ssh_config;
 use rand::RngCore;
 use serde::Deserialize;
@@ -54,14 +52,23 @@ pub fn prod_router() -> Router<AppState> {
         .route("/system/df", get(system_df))
         .route("/system/prune/granular", post(granular_prune))
         // Managed Compose roots & YAML editor
-        .route("/compose/roots", get(list_compose_roots).post(add_compose_root))
+        .route(
+            "/compose/roots",
+            get(list_compose_roots).post(add_compose_root),
+        )
         .route("/compose/roots", delete(delete_compose_root))
         .route("/compose/files", get(list_compose_files))
-        .route("/compose/file", get(read_compose_file).post(write_compose_file))
+        .route(
+            "/compose/file",
+            get(read_compose_file).post(write_compose_file),
+        )
         .route("/compose/action", post(compose_action))
         // Persistent metrics & Alerts
         .route("/metrics/history", get(metrics_history))
-        .route("/alerts/rules", get(list_alert_rules).post(create_alert_rule))
+        .route(
+            "/alerts/rules",
+            get(list_alert_rules).post(create_alert_rule),
+        )
         .route("/alerts/rules/{id}", delete(delete_alert_rule))
         .route("/alerts/rules/{id}/toggle", post(toggle_alert_rule))
         .route("/alerts/history", get(list_alert_history))
@@ -100,7 +107,10 @@ async fn create_user(
         Ok(u) => u,
         Err(e) => return err_response(e),
     };
-    match state.store.create_user(&req.username, &req.password, req.role) {
+    match state
+        .store
+        .create_user(&req.username, &req.password, req.role)
+    {
         Ok(user) => {
             state.store.log_audit(
                 Some(&admin.id),
@@ -184,7 +194,11 @@ async fn totp_setup(State(state): State<AppState>, headers: HeaderMap) -> Respon
     for _ in 0..8 {
         let mut b = [0u8; 5];
         rand::rng().fill_bytes(&mut b);
-        let code = format!("{}-{}", &hex_encode(&b[..3])[..5], &hex_encode(&b[2..])[..5]);
+        let code = format!(
+            "{}-{}",
+            &hex_encode(&b[..3])[..5],
+            &hex_encode(&b[2..])[..5]
+        );
         hashes.push(totp::hash_recovery_code(&code));
         recovery_codes.push(code);
     }
@@ -224,14 +238,21 @@ async fn totp_enable(
     };
     let now = Utc::now().timestamp().max(0) as u64;
     if !totp::verify_totp(&secret, &req.code, now) {
-        return err_response(DockhandError::BadRequest("invalid verification code".into()));
+        return err_response(DockhandError::BadRequest(
+            "invalid verification code".into(),
+        ));
     }
     if let Err(e) = state.store.set_totp_enabled(&user.id, true) {
         return err_response(e);
     }
-    state
-        .store
-        .log_audit(Some(&user.id), None, "auth.totp_enable", Some(&user.username), "ok", None);
+    state.store.log_audit(
+        Some(&user.id),
+        None,
+        "auth.totp_enable",
+        Some(&user.username),
+        "ok",
+        None,
+    );
     Json(json!({ "enabled": true })).into_response()
 }
 
@@ -243,9 +264,14 @@ async fn totp_disable(State(state): State<AppState>, headers: HeaderMap) -> Resp
     if let Err(e) = state.store.set_totp_enabled(&user.id, false) {
         return err_response(e);
     }
-    state
-        .store
-        .log_audit(Some(&user.id), None, "auth.totp_disable", Some(&user.username), "ok", None);
+    state.store.log_audit(
+        Some(&user.id),
+        None,
+        "auth.totp_disable",
+        Some(&user.username),
+        "ok",
+        None,
+    );
     Json(json!({ "enabled": false })).into_response()
 }
 
@@ -548,7 +574,10 @@ async fn connect_network(
         Ok(b) => b,
         Err(e) => return err_response(e),
     };
-    match backend.connect_container_network(&id, &req.container_id).await {
+    match backend
+        .connect_container_network(&id, &req.container_id)
+        .await
+    {
         Ok(()) => Json(json!({ "ok": true })).into_response(),
         Err(e) => err_response(e),
     }
@@ -715,7 +744,9 @@ async fn read_compose_file(
     let reveal = q.reveal && user.role == UserRole::Admin;
     let roots = state.store.list_compose_roots(&q.host).unwrap_or_default();
     match compose::read_compose_file(&roots, &q.path, reveal) {
-        Ok((content, masked)) => Json(json!({ "content": content, "masked": masked })).into_response(),
+        Ok((content, masked)) => {
+            Json(json!({ "content": content, "masked": masked })).into_response()
+        }
         Err(e) => err_response(e),
     }
 }
@@ -771,7 +802,8 @@ async fn compose_action(
     };
     if q.host != "local" {
         return err_response(DockhandError::BadRequest(
-            "local compose runner applies to local host; agent mode planned for remote hosts".into(),
+            "local compose runner applies to local host; agent mode planned for remote hosts"
+                .into(),
         ));
     }
     let roots = state.store.list_compose_roots(&q.host).unwrap_or_default();

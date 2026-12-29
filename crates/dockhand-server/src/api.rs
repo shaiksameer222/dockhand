@@ -42,7 +42,10 @@ impl AppState {
     }
 
     fn current_user_with_scope(&self, headers: &HeaderMap) -> Option<(UserInfo, String)> {
-        if let Some(auth) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
+        if let Some(auth) = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+        {
             if let Some(tok) = auth.strip_prefix("Bearer ") {
                 let tok = tok.trim();
                 if tok.starts_with("dhk_") {
@@ -74,7 +77,8 @@ impl AppState {
     }
 
     pub fn require_user(&self, headers: &HeaderMap) -> Result<UserInfo, DockhandError> {
-        self.current_user(headers).ok_or(DockhandError::Unauthorized)
+        self.current_user(headers)
+            .ok_or(DockhandError::Unauthorized)
     }
 
     pub fn require_role(
@@ -193,9 +197,11 @@ struct ForceQuery {
 
 pub fn err_response(err: DockhandError) -> Response {
     match err {
-        DockhandError::Unauthorized => {
-            (StatusCode::UNAUTHORIZED, Json(json!({ "error": "unauthorized" }))).into_response()
-        }
+        DockhandError::Unauthorized => (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "unauthorized" })),
+        )
+            .into_response(),
         DockhandError::Forbidden(m) => {
             (StatusCode::FORBIDDEN, Json(json!({ "error": m }))).into_response()
         }
@@ -224,11 +230,9 @@ pub fn err_response(err: DockhandError) -> Response {
             })),
         )
             .into_response(),
-        DockhandError::DockerUnavailable(m) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "error": m })),
-        )
-            .into_response(),
+        DockhandError::DockerUnavailable(m) => {
+            (StatusCode::SERVICE_UNAVAILABLE, Json(json!({ "error": m }))).into_response()
+        }
         other => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "error": other.to_string() })),
@@ -288,7 +292,9 @@ async fn auth_setup(
     match state.store.user_count() {
         Ok(0) => {}
         Ok(_) => {
-            return err_response(DockhandError::Conflict("admin account already exists".into()))
+            return err_response(DockhandError::Conflict(
+                "admin account already exists".into(),
+            ))
         }
         Err(e) => return err_response(e),
     }
@@ -307,15 +313,18 @@ async fn auth_setup(
         Ok(u) => u,
         Err(e) => return err_response(e),
     };
-    let ua = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok());
+    let ua = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
     let ip = client_ip(&headers);
-    let token = match state
-        .store
-        .create_session_with_meta(&user.id, SESSION_TTL_SECS, ua, Some(&ip))
-    {
-        Ok(t) => t,
-        Err(e) => return err_response(e),
-    };
+    let token =
+        match state
+            .store
+            .create_session_with_meta(&user.id, SESSION_TTL_SECS, ua, Some(&ip))
+        {
+            Ok(t) => t,
+            Err(e) => return err_response(e),
+        };
     state.store.log_audit(
         Some(&user.id),
         None,
@@ -343,13 +352,21 @@ async fn auth_login(
     if let Err(e) = state.store.check_login_allowed(&rate_key) {
         return err_response(e);
     }
-    let user = match state.store.verify_credentials(&body.username, &body.password) {
+    let user = match state
+        .store
+        .verify_credentials(&body.username, &body.password)
+    {
         Ok(u) => u,
         Err(e) => {
             state.store.record_login_failure(&rate_key);
-            state
-                .store
-                .log_audit(None, None, "auth.login", Some(&body.username), "error", None);
+            state.store.log_audit(
+                None,
+                None,
+                "auth.login",
+                Some(&body.username),
+                "error",
+                None,
+            );
             return err_response(e);
         }
     };
@@ -367,7 +384,10 @@ async fn auth_login(
         let totp_ok = totp::verify_totp(&secret, code, now);
         let recovery_ok = if !totp_ok {
             let h = totp::hash_recovery_code(code);
-            state.store.consume_recovery_code(&user.id, &h).unwrap_or(false)
+            state
+                .store
+                .consume_recovery_code(&user.id, &h)
+                .unwrap_or(false)
         } else {
             false
         };
@@ -378,17 +398,25 @@ async fn auth_login(
     }
 
     state.store.clear_login_failures(&rate_key);
-    let ua = headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok());
-    let token = match state
-        .store
-        .create_session_with_meta(&user.id, SESSION_TTL_SECS, ua, Some(&ip))
-    {
-        Ok(t) => t,
-        Err(e) => return err_response(e),
-    };
-    state
-        .store
-        .log_audit(Some(&user.id), None, "auth.login", Some(&user.username), "ok", None);
+    let ua = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
+    let token =
+        match state
+            .store
+            .create_session_with_meta(&user.id, SESSION_TTL_SECS, ua, Some(&ip))
+        {
+            Ok(t) => t,
+            Err(e) => return err_response(e),
+        };
+    state.store.log_audit(
+        Some(&user.id),
+        None,
+        "auth.login",
+        Some(&user.username),
+        "ok",
+        None,
+    );
     let secure = security::is_https(&headers, state.tls_enabled);
     (
         StatusCode::OK,
@@ -460,18 +488,19 @@ async fn add_host(
         Ok(u) => u,
         Err(e) => return err_response(e),
     };
-    let secrets = if req.ssh_auth.is_some() || req.agent_token.is_some() || req.ssh_socket_path.is_some() {
-        Some(HostAuthSecrets {
-            ssh: req.ssh_auth,
-            ssh_socket_path: req.ssh_socket_path,
-            agent_token: req.agent_token,
-            tls_ca_pem: None,
-            tls_cert_pem: None,
-            tls_key_pem: None,
-        })
-    } else {
-        None
-    };
+    let secrets =
+        if req.ssh_auth.is_some() || req.agent_token.is_some() || req.ssh_socket_path.is_some() {
+            Some(HostAuthSecrets {
+                ssh: req.ssh_auth,
+                ssh_socket_path: req.ssh_socket_path,
+                agent_token: req.agent_token,
+                tls_ca_pem: None,
+                tls_cert_pem: None,
+                tls_key_pem: None,
+            })
+        } else {
+            None
+        };
     let host = match state.store.add_host(
         &req.name,
         req.kind,
@@ -482,7 +511,10 @@ async fn add_host(
         Ok(h) => h,
         Err(e) => return err_response(e),
     };
-    let connect_res = state.registry.connect_host(&host.id, req.trust_host_key).await;
+    let connect_res = state
+        .registry
+        .connect_host(&host.id, req.trust_host_key)
+        .await;
     state.store.log_audit(
         Some(&user.id),
         Some(&host.id),
@@ -492,7 +524,11 @@ async fn add_host(
         connect_res.as_ref().err().map(|e| e.to_string()).as_deref(),
     );
     match connect_res {
-        Ok(()) => (StatusCode::CREATED, Json(json!({ "host": host, "connected": true }))).into_response(),
+        Ok(()) => (
+            StatusCode::CREATED,
+            Json(json!({ "host": host, "connected": true })),
+        )
+            .into_response(),
         Err(e @ DockhandError::HostKeyUntrusted { .. }) => err_response(e),
         Err(e) => (
             StatusCode::CREATED,
@@ -570,9 +606,14 @@ async fn delete_host(
         return err_response(e);
     }
     state.registry.remove_host(&id).await;
-    state
-        .store
-        .log_audit(Some(&user.id), Some(&id), "host.delete", Some(&id), "ok", None);
+    state.store.log_audit(
+        Some(&user.id),
+        Some(&id),
+        "host.delete",
+        Some(&id),
+        "ok",
+        None,
+    );
     Json(json!({ "ok": true })).into_response()
 }
 
@@ -611,9 +652,14 @@ async fn system_prune(
     };
     match backend.system_prune().await {
         Ok(res) => {
-            state
-                .store
-                .log_audit(Some(&user.id), Some(&q.host), "system.prune", None, "ok", None);
+            state.store.log_audit(
+                Some(&user.id),
+                Some(&q.host),
+                "system.prune",
+                None,
+                "ok",
+                None,
+            );
             Json(res).into_response()
         }
         Err(e) => {
@@ -1350,9 +1396,14 @@ async fn ws_exec(
         Ok(u) => u,
         Err(e) => return err_response(e),
     };
-    state
-        .store
-        .log_audit(Some(&user.id), Some(&q.host), "exec.open", Some(&id), "ok", None);
+    state.store.log_audit(
+        Some(&user.id),
+        Some(&q.host),
+        "exec.open",
+        Some(&id),
+        "ok",
+        None,
+    );
     ws.on_upgrade(move |socket| handle_exec_ws(socket, state, q.host, id, q.shell))
 }
 
@@ -1397,7 +1448,9 @@ async fn handle_exec_ws(
         kind: "ready",
         exec_id: &exec_id,
     }) {
-        let _ = ws_tx.send(Message::Text(format!("\u{0}{ready}").into())).await;
+        let _ = ws_tx
+            .send(Message::Text(format!("\u{0}{ready}").into()))
+            .await;
     }
 
     let out_task = tokio::spawn(async move {

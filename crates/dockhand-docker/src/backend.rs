@@ -118,7 +118,14 @@ impl BollardBackend {
 }
 
 fn map_bollard(err: bollard::errors::Error) -> DockhandError {
-    DockhandError::DockerUnavailable(err.to_string())
+    let msg = err.to_string();
+    let lower = msg.to_lowercase();
+    if lower.contains("permission denied") || lower.contains("os error 13") {
+        return DockhandError::DockerUnavailable(format!(
+            "{msg} — Tip: run `sudo dockhand install --service` (no usermod needed) or `sudo usermod -aG docker $USER && newgrp docker` (check with `dockhand doctor`)."
+        ));
+    }
+    DockhandError::DockerUnavailable(msg)
 }
 
 #[async_trait]
